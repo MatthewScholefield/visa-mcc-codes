@@ -47,7 +47,7 @@ jobs:
 
       - name: Build website
         working-directory: web
-        run: npm run build
+        run: npm run build -- --base /visa-mcc-codes/
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3

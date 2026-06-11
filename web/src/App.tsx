@@ -200,7 +200,7 @@ function Modal({ entry, onClose }: { entry: MCCEntry; onClose: () => void }) {
 
 function UrlBox() {
     const [copied, setCopied] = useState(false);
-    const url = `${window.location.origin}/mcc-codes.json`;
+    const url = `${window.location.origin}${import.meta.env.BASE_URL}mcc-codes.json`;
 
     const handleCopy = () => {
         navigator.clipboard.writeText(url).then(() => {
@@ -235,7 +235,7 @@ export default function App() {
     }, []);
 
     if (!data && !error) {
-        fetch("/mcc-codes.json")
+        fetch(`${import.meta.env.BASE_URL}mcc-codes.json`)
             .then((r) => {
                 if (!r.ok) throw new Error(`HTTP ${r.status}`);
                 return r.json();
@@ -331,7 +331,7 @@ export default function App() {
                     <div className="hero__actions">
                         <a
                             className="btn btn--primary"
-                            href="/mcc-codes.json"
+                            href={`${import.meta.env.BASE_URL}mcc-codes.json`}
                             download
                         >
                             Download
