@@ -152,7 +152,7 @@ body {
   border: 1px solid var(--border);
   border-radius: 8px;
   overflow: hidden;
-  max-width: 100%;
+  max-width: 440px;
 }
 
 .url-box__url {
