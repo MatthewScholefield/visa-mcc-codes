@@ -1,0 +1,16 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+
+# Web
+web/node_modules/
+web/dist/
+web/public/mcc-codes.json
+web/public/mcc-codes.json.gz

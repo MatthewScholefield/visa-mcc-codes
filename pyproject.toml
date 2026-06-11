@@ -1,0 +1,28 @@
+[project]
+name = "mcc-code-parser"
+version = "0.1.0"
+description = "Parse Visa MCC data from raw PDF-extracted text into structured JSON"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "pydantic>=2.13.4",
+]
+
+[project.scripts]
+mcc-parse = "mcc_parser.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.11.20,<0.12"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "mcc_parser"
+module-root = ""
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.0.3",
+]
