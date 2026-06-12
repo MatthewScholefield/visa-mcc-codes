@@ -1,6 +1,6 @@
-# Visa MCC Codes
+# MCC Codes
 
-A parser and structured dataset of **Merchant Category Codes** extracted from the [Visa Merchant Data Standards Manual](https://usa.visa.com/content/dam/VCOM/download/merchants/visa-merchant-data-standards-manual.pdf).
+A parser and structured dataset of **Merchant Category Codes** merged from the [CitiBank Merchant Category Codes](https://www.citibank.com/tts/solutions/commercial-cards/assets/docs/govt/Merchant-Category-Codes.pdf) and the [Visa Merchant Data Standards Manual](https://usa.visa.com/content/dam/VCOM/download/merchants/visa-merchant-data-standards-manual.pdf). The CitiBank source covers Visa, MasterCard, and TSYS payment brands with required abbreviations.
 
 ## Website
 
@@ -77,4 +77,4 @@ uv run pytest
 
 ## License
 
-This project is not affiliated with Visa. Data is sourced from the publicly available Visa Merchant Data Standards Manual.
+This project is not affiliated with Visa or CitiBank. Data is sourced from the publicly available Visa Merchant Data Standards Manual and CitiBank Merchant Category Codes references.
