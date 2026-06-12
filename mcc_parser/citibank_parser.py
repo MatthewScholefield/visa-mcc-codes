@@ -89,8 +89,10 @@ def parse_line(raw: str) -> _ParsedLine:
             remaining.pop(i)
             break
 
+    mcc_idx_in_remaining = None
     for i, (start, text) in enumerate(remaining):
         if _RE_BRANDS.match(text):
+            mcc_idx_in_remaining = i
             result.brands = text
             remaining.pop(i)
             break
@@ -101,6 +103,9 @@ def parse_line(raw: str) -> _ParsedLine:
     elif len(remaining) == 1:
         start, text = remaining[0]
         if _RE_ABBREV_BRANDED.match(text):
+            result.abbreviation = text
+            remaining.pop()
+        elif result.mcc is not None and mcc_idx_in_remaining == 0:
             result.abbreviation = text
             remaining.pop()
 

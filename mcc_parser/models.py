@@ -48,3 +48,19 @@ class MCCEntry(BaseModel):
 class MCCData(BaseModel):
     source: str = "citibank"
     entries: dict[str, MCCEntry]
+
+
+class CombinedMCCEntry(BaseModel):
+    code: str
+    description: str
+    type: Literal["category", "company", "unknown"] = "unknown"
+    visa_description: str | None = None
+    merchant_label: str | None = None
+    included_sectors: list[str] = []
+    similar_merchants: list[SimilarMerchantRef] = []
+    payment_brands: list[str] = []
+    required_abbreviations: list[RequiredAbbreviation] = []
+
+
+class CombinedMCCData(BaseModel):
+    entries: dict[str, CombinedMCCEntry]

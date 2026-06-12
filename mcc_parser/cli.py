@@ -34,22 +34,50 @@ def _download_pdf(url: str, dest: Path) -> None:
         sys.exit(1)
 
 
+def _pdf_to_text(pdf_path: Path) -> Path:
+    tmp = tempfile.NamedTemporaryFile(suffix=".txt", delete=False, mode="w")
+    tmp.close()
+    tmp_path = Path(tmp.name)
+    subprocess.run(
+        ["pdftotext", "-layout", str(pdf_path), str(tmp_path)],
+        check=True,
+    )
+    return tmp_path
+
+
+def _download_and_convert(url: str) -> tuple[Path, Path]:
+    tmp_pdf = tempfile.NamedTemporaryFile(suffix=".pdf", delete=False)
+    tmp_pdf.close()
+    pdf_path = Path(tmp_pdf.name)
+    _download_pdf(url, pdf_path)
+    txt_path = _pdf_to_text(pdf_path)
+    return pdf_path, txt_path
+
+
+def _parse_single_source(source: str, txt_path: Path):
+    if source == "citibank":
+        from mcc_parser.citibank_parser import parse_file
+    else:
+        from mcc_parser.parser import parse_file
+    return parse_file(txt_path)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Parse MCC data from a PDF into structured JSON."
+        description="Parse MCC data from PDFs into structured JSON."
     )
     parser.add_argument(
         "input",
         type=Path,
-        nargs="?",
+        nargs="*",
         default=None,
-        help="Path to a MCC PDF file. If omitted, downloads the latest.",
+        help="Path(s) to MCC PDF files. If omitted, downloads the latest.",
     )
     parser.add_argument(
         "--source",
-        choices=["citibank", "visa"],
-        default="citibank",
-        help="Data source to parse (default: citibank).",
+        choices=["combined", "citibank", "visa"],
+        default="combined",
+        help="Data source to parse (default: combined).",
     )
     parser.add_argument(
         "-o", "--output",
@@ -73,58 +101,49 @@ def main() -> None:
     )
     args = parser.parse_args()
 
-    pdf_path = args.input
+    cleanup_files: list[Path] = []
 
-    if pdf_path is None:
-        url = CITIBANK_PDF_URL if args.source == "citibank" else VISA_PDF_URL
-        tmp_pdf = tempfile.NamedTemporaryFile(suffix=".pdf", delete=False)
-        tmp_pdf.close()
-        pdf_path = Path(tmp_pdf.name)
-        try:
-            _download_pdf(url, pdf_path)
-        except Exception:
-            pdf_path.unlink(missing_ok=True)
-            sys.exit(1)
-    else:
-        if not pdf_path.exists():
-            print(f"Error: input file not found: {pdf_path}", file=sys.stderr)
-            sys.exit(1)
-
-    with tempfile.NamedTemporaryFile(
-        suffix=".txt", delete=False, mode="w"
-    ) as tmp:
-        tmp_path = Path(tmp.name)
-
-    downloaded = args.input is None
     try:
-        subprocess.run(
-            ["pdftotext", "-layout", str(pdf_path), str(tmp_path)],
-            check=True,
-        )
-        if args.source == "citibank":
-            from mcc_parser.citibank_parser import parse_file
+        if args.source == "combined":
+            visa_pdf, visa_txt = _download_and_convert(VISA_PDF_URL)
+            citi_pdf, citi_txt = _download_and_convert(CITIBANK_PDF_URL)
+            cleanup_files.extend([visa_pdf, visa_txt, citi_pdf, citi_txt])
+
+            from mcc_parser.merge import merge_texts
+            data = merge_texts(visa_txt.read_text(), citi_txt.read_text())
         else:
-            from mcc_parser.parser import parse_file
-        data = parse_file(tmp_path)
+            if args.input:
+                pdf_path = args.input[0]
+                if not pdf_path.exists():
+                    print(f"Error: input file not found: {pdf_path}", file=sys.stderr)
+                    sys.exit(1)
+                txt_path = _pdf_to_text(pdf_path)
+                cleanup_files.append(txt_path)
+            else:
+                url = CITIBANK_PDF_URL if args.source == "citibank" else VISA_PDF_URL
+                pdf_path, txt_path = _download_and_convert(url)
+                cleanup_files.extend([pdf_path, txt_path])
+
+            data = _parse_single_source(args.source, txt_path)
+
+        json_str = data.model_dump_json(indent=args.indent)
+
+        if args.output:
+            args.output.write_text(json_str + "\n", encoding="utf-8")
+            print(f"Wrote {len(data.entries)} entries to {args.output}", file=sys.stderr)
+        else:
+            print(json_str)
+
+        if args.web:
+            args.web.mkdir(parents=True, exist_ok=True)
+            json_path = args.web / "mcc-codes.json"
+            gz_path = args.web / "mcc-codes.json.gz"
+            json_path.write_text(json_str + "\n", encoding="utf-8")
+            with open(gz_path, "wb") as f:
+                with gzip.GzipFile(fileobj=f, mode="wb", mtime=0) as gf:
+                    gf.write(json_str.encode("utf-8"))
+            print(f"Wrote {len(data.entries)} entries to {json_path} and {gz_path}", file=sys.stderr)
+
     finally:
-        tmp_path.unlink(missing_ok=True)
-        if downloaded:
-            pdf_path.unlink(missing_ok=True)
-
-    json_str = data.model_dump_json(indent=args.indent)
-
-    if args.output:
-        args.output.write_text(json_str + "\n", encoding="utf-8")
-        print(f"Wrote {len(data.entries)} entries to {args.output}", file=sys.stderr)
-    else:
-        print(json_str)
-
-    if args.web:
-        args.web.mkdir(parents=True, exist_ok=True)
-        json_path = args.web / "mcc-codes.json"
-        gz_path = args.web / "mcc-codes.json.gz"
-        json_path.write_text(json_str + "\n", encoding="utf-8")
-        with open(gz_path, "wb") as f:
-            with gzip.GzipFile(fileobj=f, mode="wb", mtime=0) as gf:
-                gf.write(json_str.encode("utf-8"))
-        print(f"Wrote {len(data.entries)} entries to {json_path} and {gz_path}", file=sys.stderr)
+        for f in cleanup_files:
+            f.unlink(missing_ok=True)

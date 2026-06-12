@@ -1,10 +1,10 @@
 import { useState, useMemo, useCallback, useEffect, useRef } from "react";
-import type { MCCEntry, MCCData } from "./types";
+import type { CombinedMCCEntry, CombinedMCCData } from "./types";
 import { Highlight, themes } from "prism-react-renderer";
 import "./App.css";
 
 function entryMatchesQuery(
-    entry: MCCEntry,
+    entry: CombinedMCCEntry,
     query: string,
 ): { matches: boolean; priority: number } {
     const q = query.toLowerCase();
@@ -18,6 +18,12 @@ function entryMatchesQuery(
         return { matches: true, priority: 3 };
     if (entry.payment_brands.some((b) => b.toLowerCase() === q))
         return { matches: true, priority: 4 };
+    if (entry.merchant_label?.toLowerCase().includes(q))
+        return { matches: true, priority: 5 };
+    if (entry.visa_description?.toLowerCase().includes(q))
+        return { matches: true, priority: 6 };
+    if (entry.included_sectors.some((s) => s.toLowerCase().includes(q)))
+        return { matches: true, priority: 7 };
     return { matches: false, priority: -1 };
 }
 
@@ -25,7 +31,7 @@ function CodeTile({
     entry,
     onClick,
 }: {
-    entry: MCCEntry;
+    entry: CombinedMCCEntry;
     onClick: () => void;
 }) {
     const hasAbbreviations = entry.required_abbreviations.length > 0;
@@ -37,9 +43,11 @@ function CodeTile({
         >
             <div className="tile__header">
                 <span className="tile__code">{entry.code}</span>
-                <span className="tile__badge">
-                    {entry.payment_brands.join(", ")}
-                </span>
+                {entry.payment_brands.length > 0 && (
+                    <span className="tile__badge">
+                        {entry.payment_brands.join(", ")}
+                    </span>
+                )}
             </div>
             <div className="tile__name">{entry.description}</div>
             {hasAbbreviations && (
@@ -53,10 +61,13 @@ function CodeTile({
     );
 }
 
-function Modal({ entry, onClose }: { entry: MCCEntry; onClose: () => void }) {
+function Modal({ entry, onClose }: { entry: CombinedMCCEntry; onClose: () => void }) {
     const [showJson, setShowJson] = useState(false);
     const dialogRef = useRef<HTMLDialogElement>(null);
     const hasAbbreviations = entry.required_abbreviations.length > 0;
+    const hasVisaDescription = !!entry.visa_description;
+    const hasIncludedSectors = entry.included_sectors.length > 0;
+    const hasSimilarMerchants = entry.similar_merchants.length > 0;
 
     useEffect(() => {
         dialogRef.current?.showModal();
@@ -74,9 +85,11 @@ function Modal({ entry, onClose }: { entry: MCCEntry; onClose: () => void }) {
                 <div className="modal__header">
                     <div>
                         <span className="modal__code">{entry.code}</span>
-                        <span className="modal__badge modal__badge--cat">
-                            {entry.payment_brands.join(", ")}
-                        </span>
+                        {entry.payment_brands.length > 0 && (
+                            <span className="modal__badge modal__badge--cat">
+                                {entry.payment_brands.join(", ")}
+                            </span>
+                        )}
                     </div>
                     <button className="modal__close" onClick={handleClose}>
                         &times;
@@ -134,19 +147,33 @@ function Modal({ entry, onClose }: { entry: MCCEntry; onClose: () => void }) {
                         </Highlight>
                     ) : (
                         <>
-                            <div className="modal__section">
-                                <strong>Payment Brands</strong>
-                                <div className="modal__brands">
-                                    {entry.payment_brands.map((brand) => (
-                                        <span
-                                            key={brand}
-                                            className="modal__brand-tag"
-                                        >
-                                            {brand}
-                                        </span>
-                                    ))}
+                            {entry.merchant_label && (
+                                <div className="modal__section">
+                                    <strong>Merchant Label</strong>
+                                    <p>{entry.merchant_label}</p>
                                 </div>
-                            </div>
+                            )}
+                            {hasVisaDescription && (
+                                <div className="modal__section">
+                                    <strong>Visa Description</strong>
+                                    <p>{entry.visa_description}</p>
+                                </div>
+                            )}
+                            {entry.payment_brands.length > 0 && (
+                                <div className="modal__section">
+                                    <strong>Payment Brands</strong>
+                                    <div className="modal__brands">
+                                        {entry.payment_brands.map((brand) => (
+                                            <span
+                                                key={brand}
+                                                className="modal__brand-tag"
+                                            >
+                                                {brand}
+                                            </span>
+                                        ))}
+                                    </div>
+                                </div>
+                            )}
                             {hasAbbreviations && (
                                 <div className="modal__section">
                                     <strong>Required Abbreviations</strong>
@@ -173,6 +200,28 @@ function Modal({ entry, onClose }: { entry: MCCEntry; onClose: () => void }) {
                                             )}
                                         </tbody>
                                     </table>
+                                </div>
+                            )}
+                            {hasIncludedSectors && (
+                                <div className="modal__section">
+                                    <strong>Included Sectors</strong>
+                                    <ul>
+                                        {entry.included_sectors.map((s, i) => (
+                                            <li key={i}>{s}</li>
+                                        ))}
+                                    </ul>
+                                </div>
+                            )}
+                            {hasSimilarMerchants && (
+                                <div className="modal__section">
+                                    <strong>Similar Merchants</strong>
+                                    <ul>
+                                        {entry.similar_merchants.map((m, i) => (
+                                            <li key={i}>
+                                                <strong>{m.code}</strong> — {m.description}
+                                            </li>
+                                        ))}
+                                    </ul>
                                 </div>
                             )}
                         </>
@@ -205,12 +254,12 @@ function UrlBox() {
 }
 
 export default function App() {
-    const [data, setData] = useState<MCCData | null>(null);
+    const [data, setData] = useState<CombinedMCCData | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [query, setQuery] = useState("");
-    const [selected, setSelected] = useState<MCCEntry | null>(null);
+    const [selected, setSelected] = useState<CombinedMCCEntry | null>(null);
 
-    const selectEntry = useCallback((entry: MCCEntry | null) => {
+    const selectEntry = useCallback((entry: CombinedMCCEntry | null) => {
         setSelected(entry);
         if (entry) {
             window.history.pushState(null, "", `#${entry.code}`);
@@ -225,7 +274,7 @@ export default function App() {
                 if (!r.ok) throw new Error(`HTTP ${r.status}`);
                 return r.json();
             })
-            .then((d: MCCData) => {
+            .then((d: CombinedMCCData) => {
                 setData(d);
                 const hash = window.location.hash.slice(1);
                 if (hash && d.entries[hash]) {
@@ -311,7 +360,15 @@ export default function App() {
                         >
                             CitiBank Merchant Category Codes
                         </a>{" "}
-                        reference (covers Visa &amp; Mastercard).
+                        and{" "}
+                        <a
+                            href="https://usa.visa.com/content/dam/VCOM/download/merchants/visa-merchant-data-standards-manual.pdf"
+                            target="_blank"
+                            rel="noreferrer"
+                        >
+                            Visa Merchant Data Standards
+                        </a>{" "}
+                        references.
                     </p>
                     <div className="hero__actions">
                         <a
@@ -372,7 +429,15 @@ export default function App() {
                     >
                         CitiBank Merchant Category Codes
                     </a>{" "}
-                    reference. Not affiliated with CitiBank. Source on{" "}
+                    and{" "}
+                    <a
+                        href="https://usa.visa.com/content/dam/VCOM/download/merchants/visa-merchant-data-standards-manual.pdf"
+                        target="_blank"
+                        rel="noreferrer"
+                    >
+                        Visa Merchant Data Standards
+                    </a>{" "}
+                    references. Not affiliated with CitiBank or Visa. Source on{" "}
                     <a
                         href="https://github.com/MatthewScholefield/visa-mcc-codes"
                         target="blank"
