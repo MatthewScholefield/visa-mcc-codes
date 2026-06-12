@@ -4,7 +4,7 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .models import CategoryMCC, CompanyMCC, MCCData, MCCEntry, SimilarMerchantRef
+from .models import CategoryMCC, CompanyMCC, MCCData, MCCEntry, SimilarMerchantRef, VisaMCCData
 
 COL_DESCRIPTION = 10
 COL_INCLUDED = 70
@@ -220,8 +220,8 @@ class _CategoryBuilder:
 
 def _process_page_content(
     lines: list[str],
-) -> tuple[list[MCCEntry], _CategoryBuilder | None]:
-    entries: list[MCCEntry] = []
+) -> tuple[list[VisaMCCEntry], _CategoryBuilder | None]:
+    entries: list[VisaMCCEntry] = []
     current: _CategoryBuilder | None = None
     in_header = False
 
@@ -265,12 +265,12 @@ def _process_page_content(
     return entries, current
 
 
-def parse_text(text: str) -> MCCData:
+def parse_text(text: str) -> VisaMCCData:
     raw_lines = text.split("\n")
     section_lines = _extract_section_lines(raw_lines)
     pages = _split_pages(section_lines)
 
-    all_entries: dict[str, MCCEntry] = {}
+    all_entries: dict[str, VisaMCCEntry] = {}
     pending: _CategoryBuilder | None = None
 
     for page in pages:
@@ -301,8 +301,8 @@ def parse_text(text: str) -> MCCData:
     if pending is not None:
         all_entries[pending.code] = pending.build()
 
-    return MCCData(entries=all_entries)
+    return VisaMCCData(entries=all_entries)
 
 
-def parse_file(path: str | Path) -> MCCData:
+def parse_file(path: str | Path) -> VisaMCCData:
     return parse_text(Path(path).read_text(encoding="utf-8"))

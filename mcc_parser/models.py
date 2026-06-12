@@ -26,8 +26,25 @@ class CompanyMCC(BaseModel):
     merchant_label: str | None = None
 
 
-MCCEntry = Annotated[Union[CategoryMCC, CompanyMCC], Field(discriminator="type")]
+VisaMCCEntry = Annotated[Union[CategoryMCC, CompanyMCC], Field(discriminator="type")]
+
+
+class VisaMCCData(BaseModel):
+    entries: dict[str, VisaMCCEntry]
+
+
+class RequiredAbbreviation(BaseModel):
+    abbreviation: str
+    payment_brand: str | None = None
+
+
+class MCCEntry(BaseModel):
+    code: str
+    description: str
+    payment_brands: list[str]
+    required_abbreviations: list[RequiredAbbreviation]
 
 
 class MCCData(BaseModel):
+    source: str = "citibank"
     entries: dict[str, MCCEntry]

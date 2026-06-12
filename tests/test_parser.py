@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import textwrap
 
-from mcc_parser.models import CategoryMCC, CompanyMCC, MCCData
+from mcc_parser.models import CategoryMCC, CompanyMCC, VisaMCCData
 from mcc_parser.parser import (
     _aggregate_sectors,
     _find_segments,
@@ -187,6 +187,7 @@ class TestParseText:
                      operations.
         """)
         data = parse_text(raw)
+        assert isinstance(data, VisaMCCData)
         assert len(data.entries) == 2
 
         vet = data.entries["0742"]

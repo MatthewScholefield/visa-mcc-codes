@@ -3,30 +3,21 @@ import type { MCCEntry, MCCData } from "./types";
 import { Highlight, themes } from "prism-react-renderer";
 import "./App.css";
 
-function getEntryName(entry: MCCEntry): string {
-    return entry.type === "category" ? entry.title : entry.merchant_name;
-}
-
 function entryMatchesQuery(
     entry: MCCEntry,
     query: string,
 ): { matches: boolean; priority: number } {
     const q = query.toLowerCase();
-    const name = getEntryName(entry).toLowerCase();
+    const name = entry.description.toLowerCase();
     const code = entry.code;
 
     if (code.startsWith(q)) return { matches: true, priority: 0 };
     if (name === q) return { matches: true, priority: 1 };
     if (name.includes(q)) return { matches: true, priority: 2 };
-    if (entry.type === "category") {
-        if (entry.included_sectors.some((s) => s.toLowerCase().includes(q)))
-            return { matches: true, priority: 3 };
-    }
-    const desc =
-        entry.type === "category"
-            ? entry.description.toLowerCase()
-            : (entry.merchant_label ?? "").toLowerCase();
-    if (desc.includes(q)) return { matches: true, priority: 4 };
+    if (entry.required_abbreviations.some((a) => a.abbreviation.toLowerCase().includes(q)))
+        return { matches: true, priority: 3 };
+    if (entry.payment_brands.some((b) => b.toLowerCase() === q))
+        return { matches: true, priority: 4 };
     return { matches: false, priority: -1 };
 }
 
@@ -37,25 +28,25 @@ function CodeTile({
     entry: MCCEntry;
     onClick: () => void;
 }) {
-    const name = getEntryName(entry);
-    const isCategory = entry.type === "category";
+    const hasAbbreviations = entry.required_abbreviations.length > 0;
 
     return (
         <div
-            className={`tile ${isCategory ? "tile--category" : "tile--company"}`}
+            className={`tile ${hasAbbreviations ? "tile--airline" : "tile--category"}`}
             onClick={onClick}
         >
             <div className="tile__header">
                 <span className="tile__code">{entry.code}</span>
                 <span className="tile__badge">
-                    {isCategory ? "Category" : "Company"}
+                    {entry.payment_brands.join(", ")}
                 </span>
             </div>
-            <div className="tile__name">{name}</div>
-            {isCategory && (
+            <div className="tile__name">{entry.description}</div>
+            {hasAbbreviations && (
                 <div className="tile__preview">
-                    {entry.description.slice(0, 120)}
-                    {entry.description.length > 120 ? "..." : ""}
+                    {entry.required_abbreviations
+                        .map((a) => a.abbreviation)
+                        .join(", ")}
                 </div>
             )}
         </div>
@@ -65,8 +56,7 @@ function CodeTile({
 function Modal({ entry, onClose }: { entry: MCCEntry; onClose: () => void }) {
     const [showJson, setShowJson] = useState(false);
     const dialogRef = useRef<HTMLDialogElement>(null);
-    const isCategory = entry.type === "category";
-    const name = getEntryName(entry);
+    const hasAbbreviations = entry.required_abbreviations.length > 0;
 
     useEffect(() => {
         dialogRef.current?.showModal();
@@ -84,10 +74,8 @@ function Modal({ entry, onClose }: { entry: MCCEntry; onClose: () => void }) {
                 <div className="modal__header">
                     <div>
                         <span className="modal__code">{entry.code}</span>
-                        <span
-                            className={`modal__badge ${isCategory ? "modal__badge--cat" : "modal__badge--co"}`}
-                        >
-                            {isCategory ? "Category" : "Company"}
+                        <span className="modal__badge modal__badge--cat">
+                            {entry.payment_brands.join(", ")}
                         </span>
                     </div>
                     <button className="modal__close" onClick={handleClose}>
@@ -95,7 +83,7 @@ function Modal({ entry, onClose }: { entry: MCCEntry; onClose: () => void }) {
                     </button>
                 </div>
 
-                <h2 className="modal__title">{name}</h2>
+                <h2 className="modal__title">{entry.description}</h2>
 
                 <div className="modal__toggle">
                     <button
@@ -146,49 +134,46 @@ function Modal({ entry, onClose }: { entry: MCCEntry; onClose: () => void }) {
                         </Highlight>
                     ) : (
                         <>
-                            {isCategory && (
-                                <>
-                                    <p className="modal__description">
-                                        {entry.description}
-                                    </p>
-                                    {entry.included_sectors.length > 0 && (
-                                        <div className="modal__section">
-                                            <strong>Included Sectors</strong>
-                                            <ul>
-                                                {entry.included_sectors.map(
-                                                    (s, i) => (
-                                                        <li key={i}>{s}</li>
-                                                    ),
-                                                )}
-                                            </ul>
-                                        </div>
-                                    )}
-                                    {entry.similar_merchants.length > 0 && (
-                                        <div className="modal__section">
-                                            <strong>Similar Merchants</strong>
-                                            <ul>
-                                                {entry.similar_merchants.map(
-                                                    (m, i) => (
-                                                        <li key={i}>
-                                                            <a
-                                                                className="modal__similar-code"
-                                                                href={`#${m.code}`}
-                                                            >
-                                                                {m.code}
-                                                            </a>{" "}
-                                                            {m.description}
-                                                        </li>
-                                                    ),
-                                                )}
-                                            </ul>
-                                        </div>
-                                    )}
-                                </>
-                            )}
-                            {!isCategory && entry.merchant_label && (
-                                <p className="modal__description">
-                                    {entry.merchant_label}
-                                </p>
+                            <div className="modal__section">
+                                <strong>Payment Brands</strong>
+                                <div className="modal__brands">
+                                    {entry.payment_brands.map((brand) => (
+                                        <span
+                                            key={brand}
+                                            className="modal__brand-tag"
+                                        >
+                                            {brand}
+                                        </span>
+                                    ))}
+                                </div>
+                            </div>
+                            {hasAbbreviations && (
+                                <div className="modal__section">
+                                    <strong>Required Abbreviations</strong>
+                                    <table className="modal__abbrev-table">
+                                        <thead>
+                                            <tr>
+                                                <th>Abbreviation</th>
+                                                <th>Brand</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {entry.required_abbreviations.map(
+                                                (a, i) => (
+                                                    <tr key={i}>
+                                                        <td>
+                                                            {a.abbreviation}
+                                                        </td>
+                                                        <td>
+                                                            {a.payment_brand ??
+                                                                "All"}
+                                                        </td>
+                                                    </tr>
+                                                ),
+                                            )}
+                                        </tbody>
+                                    </table>
+                                </div>
                             )}
                         </>
                     )}
@@ -312,7 +297,7 @@ export default function App() {
             </a>
             <header className="hero">
                 <div className="hero__inner">
-                    <h1 className="hero__title">Visa MCC Codes</h1>
+                    <h1 className="hero__title">MCC Codes</h1>
                     <p className="hero__subtitle">
                         A structured dataset of{" "}
                         <strong>
@@ -320,13 +305,13 @@ export default function App() {
                         </strong>{" "}
                         Merchant Category Codes parsed from the{" "}
                         <a
-                            href="https://usa.visa.com/content/dam/VCOM/download/merchants/visa-merchant-data-standards-manual.pdf"
+                            href="https://www.citibank.com/tts/solutions/commercial-cards/assets/docs/govt/Merchant-Category-Codes.pdf"
                             target="_blank"
                             rel="noreferrer"
                         >
-                            Visa Merchant Data Standards Manual
-                        </a>
-                        .
+                            CitiBank Merchant Category Codes
+                        </a>{" "}
+                        reference (covers Visa &amp; Mastercard).
                     </p>
                     <div className="hero__actions">
                         <a
@@ -346,7 +331,7 @@ export default function App() {
                     <input
                         className="search-input"
                         type="text"
-                        placeholder="Search by code, name, or description..."
+                        placeholder="Search by code, name, abbreviation, or brand..."
                         value={query}
                         onChange={handleSearch}
                     />
@@ -381,13 +366,13 @@ export default function App() {
                 <p>
                     Data sourced from the{" "}
                     <a
-                        href="https://usa.visa.com/content/dam/VCOM/download/merchants/visa-merchant-data-standards-manual.pdf"
+                        href="https://www.citibank.com/tts/solutions/commercial-cards/assets/docs/govt/Merchant-Category-Codes.pdf"
                         target="_blank"
                         rel="noreferrer"
                     >
-                        Visa Merchant Data Standards Manual
-                    </a>
-                    . Not affiliated with Visa. Source on{" "}
+                        CitiBank Merchant Category Codes
+                    </a>{" "}
+                    reference. Not affiliated with CitiBank. Source on{" "}
                     <a
                         href="https://github.com/MatthewScholefield/visa-mcc-codes"
                         target="blank"

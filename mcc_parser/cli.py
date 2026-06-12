@@ -8,9 +8,12 @@ import sys
 import tempfile
 from pathlib import Path
 
-from mcc_parser import parse_file
+CITIBANK_PDF_URL = (
+    "https://www.citibank.com/tts/solutions/commercial-cards/assets/docs/govt/"
+    "Merchant-Category-Codes.pdf"
+)
 
-DEFAULT_PDF_URL = (
+VISA_PDF_URL = (
     "https://usa.visa.com/content/dam/VCOM/download/merchants/"
     "visa-merchant-data-standards-manual.pdf"
 )
@@ -33,14 +36,20 @@ def _download_pdf(url: str, dest: Path) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Parse Visa MCC data from a PDF into structured JSON."
+        description="Parse MCC data from a PDF into structured JSON."
     )
     parser.add_argument(
         "input",
         type=Path,
         nargs="?",
         default=None,
-        help="Path to the Visa MCC PDF file. If omitted, downloads the latest manual.",
+        help="Path to a MCC PDF file. If omitted, downloads the latest.",
+    )
+    parser.add_argument(
+        "--source",
+        choices=["citibank", "visa"],
+        default="citibank",
+        help="Data source to parse (default: citibank).",
     )
     parser.add_argument(
         "-o", "--output",
@@ -67,11 +76,12 @@ def main() -> None:
     pdf_path = args.input
 
     if pdf_path is None:
+        url = CITIBANK_PDF_URL if args.source == "citibank" else VISA_PDF_URL
         tmp_pdf = tempfile.NamedTemporaryFile(suffix=".pdf", delete=False)
         tmp_pdf.close()
         pdf_path = Path(tmp_pdf.name)
         try:
-            _download_pdf(DEFAULT_PDF_URL, pdf_path)
+            _download_pdf(url, pdf_path)
         except Exception:
             pdf_path.unlink(missing_ok=True)
             sys.exit(1)
@@ -91,6 +101,10 @@ def main() -> None:
             ["pdftotext", "-layout", str(pdf_path), str(tmp_path)],
             check=True,
         )
+        if args.source == "citibank":
+            from mcc_parser.citibank_parser import parse_file
+        else:
+            from mcc_parser.parser import parse_file
         data = parse_file(tmp_path)
     finally:
         tmp_path.unlink(missing_ok=True)

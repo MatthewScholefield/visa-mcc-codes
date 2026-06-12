@@ -1,7 +1,7 @@
 [project]
 name = "mcc-code-parser"
 version = "0.1.0"
-description = "Parse Visa MCC data from raw PDF-extracted text into structured JSON"
+description = "Parse MCC data from raw PDF-extracted text into structured JSON"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [

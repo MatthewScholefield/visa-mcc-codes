@@ -271,12 +271,12 @@ body {
   border-radius: 4px;
 }
 
-.tile--category .tile__badge {
+.tile--airline .tile__badge {
   color: var(--badge-cat);
   background: var(--badge-cat-bg);
 }
 
-.tile--company .tile__badge {
+.tile--category .tile__badge {
   color: var(--badge-co);
   background: var(--badge-co-bg);
 }
@@ -501,6 +501,44 @@ body {
   font-size: 0.9rem;
   color: var(--text);
   padding: 3px 0;
+}
+
+.modal__brands {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+}
+
+.modal__brand-tag {
+  display: inline-block;
+  font-size: 0.8rem;
+  font-weight: 600;
+  padding: 3px 10px;
+  border-radius: 4px;
+  background: var(--accent-bg);
+  color: var(--accent);
+}
+
+.modal__abbrev-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 4px;
+}
+
+.modal__abbrev-table th,
+.modal__abbrev-table td {
+  text-align: left;
+  padding: 6px 12px;
+  font-size: 0.9rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.modal__abbrev-table th {
+  font-size: 0.8rem;
+  color: var(--text-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
 }
 
 .modal__similar-code {
